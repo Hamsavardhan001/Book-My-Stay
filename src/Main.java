@@ -1,38 +1,93 @@
 import java.util.*;
 
 /**
- * Hotel Booking System v1.0
- *
- * This class represents the entry point of the Hotel Booking application.
- * It demonstrates application startup flow, JVM execution, and console output.
- *
- * @author Hotel Booking Team
- * @version 1.0
+ * UC2: Hotel Booking System
+ * Demonstrates abstraction, inheritance, and polymorphism
+ * for modeling different room types.
  */
 public class HotelBookingApp {
 
-    /**
-     * Entry point of the application.
-     * JVM starts execution from this method.
-     *
-     * @param args command-line arguments (not used in this use case)
-     */
+    // ---------------- ABSTRACT BASE CLASS ----------------
+    static abstract class Room {
+        protected String roomType;
+        protected int beds;
+        protected double pricePerNight;
+
+        public Room(String roomType, int beds, double pricePerNight) {
+            this.roomType = roomType;
+            this.beds = beds;
+            this.pricePerNight = pricePerNight;
+        }
+
+        public abstract void displayDetails();
+    }
+
+    // ---------------- SINGLE ROOM ----------------
+    static class SingleRoom extends Room {
+
+        public SingleRoom() {
+            super("Single Room", 1, 2500.0);
+        }
+
+        @Override
+        public void displayDetails() {
+            System.out.println(roomType + " | Beds: " + beds + " | Price: " + pricePerNight);
+        }
+    }
+
+    // ---------------- DOUBLE ROOM ----------------
+    static class DoubleRoom extends Room {
+
+        public DoubleRoom() {
+            super("Double Room", 2, 4000.0);
+        }
+
+        @Override
+        public void displayDetails() {
+            System.out.println(roomType + " | Beds: " + beds + " | Price: " + pricePerNight);
+        }
+    }
+
+    // ---------------- SUITE ROOM ----------------
+    static class SuiteRoom extends Room {
+
+        public SuiteRoom() {
+            super("Suite Room", 3, 8000.0);
+        }
+
+        @Override
+        public void displayDetails() {
+            System.out.println(roomType + " | Beds: " + beds + " | Price: " + pricePerNight);
+        }
+    }
+
+    // ---------------- MAIN METHOD ----------------
     public static void main(String[] args) {
 
-        // ---------------- APPLICATION STARTUP ----------------
-        System.out.println("======================================");
-        System.out.println("   Welcome to Hotel Booking System    ");
-        System.out.println("======================================");
+        System.out.println("=== Hotel Booking System v1.0 ===\n");
 
-        // Application metadata
-        String appName = "Hotel Booking System";
-        String version = "v1.0";
+        // ---------------- ROOM OBJECT CREATION ----------------
+        Room single = new SingleRoom();
+        Room doubleRoom = new DoubleRoom();
+        Room suite = new SuiteRoom();
 
-        System.out.println("\nApplication: " + appName);
-        System.out.println("Version    : " + version);
+        // ---------------- STATIC AVAILABILITY VARIABLES ----------------
+        int singleAvailable = 5;
+        int doubleAvailable = 3;
+        int suiteAvailable = 2;
 
-        // ---------------- FLOW COMPLETION ----------------
-        System.out.println("\nSystem initialized successfully.");
+        // ---------------- DISPLAY ROOM DETAILS ----------------
+        System.out.println("--- Room Details ---");
+
+        single.displayDetails();
+        System.out.println("Available: " + singleAvailable + "\n");
+
+        doubleRoom.displayDetails();
+        System.out.println("Available: " + doubleAvailable + "\n");
+
+        suite.displayDetails();
+        System.out.println("Available: " + suiteAvailable + "\n");
+
         System.out.println("Application terminated.");
     }
 }
