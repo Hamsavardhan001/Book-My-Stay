@@ -1,135 +1,99 @@
 import java.util.*;
 
 /**
- * UC6: Hotel Booking System
- * Demonstrates safe booking confirmation with FIFO queue processing,
- * unique room allocation, and inventory synchronization.
+ * UC7: Hotel Booking System
+ * Demonstrates add-on services attached to reservations
+ * using Map + List (one-to-many relationship).
  */
 public class HotelBookingApp {
 
     // ---------------- RESERVATION ----------------
     static class Reservation {
+        private final String reservationId;
         private final String guestName;
         private final String roomType;
 
-        public Reservation(String guestName, String roomType) {
+        public Reservation(String reservationId, String guestName, String roomType) {
+            this.reservationId = reservationId;
             this.guestName = guestName;
             this.roomType = roomType;
         }
 
-        public String getGuestName() {
-            return guestName;
-        }
-
-        public String getRoomType() {
-            return roomType;
+        public String getReservationId() {
+            return reservationId;
         }
 
         @Override
         public String toString() {
-            return guestName + " → " + roomType;
+            return reservationId + " | " + guestName + " | " + roomType;
         }
     }
 
-    // ---------------- INVENTORY SERVICE ----------------
-    static class InventoryService {
+    // ---------------- ADD-ON SERVICE ----------------
+    static class AddOnService {
+        private final String name;
+        private final double cost;
 
-        private final Map<String, Integer> availability = new HashMap<>();
-
-        public InventoryService() {
-            availability.put("Single Room", 2);
-            availability.put("Double Room", 2);
-            availability.put("Suite Room", 1);
+        public AddOnService(String name, double cost) {
+            this.name = name;
+            this.cost = cost;
         }
 
-        public boolean isAvailable(String roomType) {
-            return availability.getOrDefault(roomType, 0) > 0;
+        public double getCost() {
+            return cost;
         }
 
-        public void decrement(String roomType) {
-            availability.put(roomType, availability.get(roomType) - 1);
-        }
-
-        public void showInventory() {
-            System.out.println("\n--- Current Inventory ---");
-            for (Map.Entry<String, Integer> entry : availability.entrySet()) {
-                System.out.println(entry.getKey() + " → " + entry.getValue());
-            }
+        @Override
+        public String toString() {
+            return name + " (₹" + cost + ")";
         }
     }
 
-    // ---------------- BOOKING SERVICE ----------------
-    static class BookingService {
+    // ---------------- ADD-ON SERVICE MANAGER ----------------
+    static class AddOnServiceManager {
 
-        private final Queue<Reservation> queue;
-        private final InventoryService inventory;
+        // One reservation → multiple services
+        private final Map<String, List<AddOnService>> serviceMap = new HashMap<>();
 
-        // Prevent duplicate room allocation
-        private final Map<String, Set<String>> allocatedRooms = new HashMap<>();
+        // Attach service to reservation
+        public void addService(String reservationId, AddOnService service) {
 
-        public BookingService(Queue<Reservation> queue, InventoryService inventory) {
-            this.queue = queue;
-            this.inventory = inventory;
+            serviceMap.putIfAbsent(reservationId, new ArrayList<>());
+            serviceMap.get(reservationId).add(service);
+
+            System.out.println("Added service: " + service + " → Reservation " + reservationId);
         }
 
-        // Generate unique room ID
-        private String generateRoomId(String roomType, int index) {
-            return roomType.substring(0, 2).toUpperCase() + "-" + (100 + index);
-        }
+        // Calculate total cost for a reservation
+        public double calculateTotalCost(String reservationId) {
 
-        // Process bookings in FIFO order
-        public void processBookings() {
+            List<AddOnService> services = serviceMap.get(reservationId);
 
-            System.out.println("\n--- Processing Bookings (FIFO) ---");
+            if (services == null) return 0.0;
 
-            int counter = 1;
+            double total = 0.0;
 
-            while (!queue.isEmpty()) {
-
-                Reservation r = queue.poll();
-
-                System.out.println("\nProcessing: " + r);
-
-                String roomType = r.getRoomType();
-
-                // ---------------- AVAILABILITY CHECK ----------------
-                if (!inventory.isAvailable(roomType)) {
-                    System.out.println("❌ No availability for " + roomType);
-                    continue;
-                }
-
-                // ---------------- UNIQUE ROOM ID GENERATION ----------------
-                String roomId = generateRoomId(roomType, counter);
-
-                allocatedRooms.putIfAbsent(roomType, new HashSet<>());
-
-                Set<String> assigned = allocatedRooms.get(roomType);
-
-                // Ensure uniqueness
-                while (assigned.contains(roomId)) {
-                    counter++;
-                    roomId = generateRoomId(roomType, counter);
-                }
-
-                assigned.add(roomId);
-
-                // ---------------- INVENTORY UPDATE ----------------
-                inventory.decrement(roomType);
-
-                // ---------------- CONFIRMATION ----------------
-                System.out.println("✔ Booking Confirmed for " + r.getGuestName());
-                System.out.println("Assigned Room ID: " + roomId);
-
-                counter++;
+            for (AddOnService s : services) {
+                total += s.getCost();
             }
+
+            return total;
         }
 
-        public void showAllocatedRooms() {
+        // Display services
+        public void showServices() {
 
-            System.out.println("\n--- Allocated Rooms ---");
+            System.out.println("\n--- Add-On Services Summary ---");
 
-            for (Map.Entry<String, Set<String>> entry : allocatedRooms.entrySet()) {
-                System.out.println(entry.getKey() + " → " + entry.getValue());
+            for (Map.Entry<String, List<AddOnService>> entry : serviceMap.entrySet()) {
+
+                System.out.println("Reservation ID: " + entry.getKey());
+
+                for (AddOnService s : entry.getValue()) {
+                    System.out.println("   - " + s);
+                }
+
+                System.out.println("   Total Cost: ₹" + calculateTotalCost(entry.getKey()));
             }
         }
     }
@@ -139,31 +103,31 @@ public class HotelBookingApp {
 
         System.out.println("=== Hotel Booking System v1.0 ===");
 
-        // ---------------- INVENTORY ----------------
-        InventoryService inventory = new InventoryService();
+        // ---------------- RESERVATIONS ----------------
+        Reservation r1 = new Reservation("R101", "Alice", "Single Room");
+        Reservation r2 = new Reservation("R102", "Bob", "Suite Room");
 
-        // ---------------- REQUEST QUEUE ----------------
-        Queue<Reservation> queue = new LinkedList<>();
+        // ---------------- ADD-ON MANAGER ----------------
+        AddOnServiceManager manager = new AddOnServiceManager();
 
-        queue.add(new Reservation("Alice", "Single Room"));
-        queue.add(new Reservation("Bob", "Suite Room"));
-        queue.add(new Reservation("Charlie", "Single Room"));
-        queue.add(new Reservation("David", "Double Room"));
-        queue.add(new Reservation("Eve", "Single Room"));
+        // ---------------- AVAILABLE SERVICES ----------------
+        AddOnService breakfast = new AddOnService("Breakfast", 300);
+        AddOnService spa = new AddOnService("Spa", 1200);
+        AddOnService airportPickup = new AddOnService("Airport Pickup", 800);
 
-        // ---------------- BOOKING SERVICE ----------------
-        BookingService bookingService = new BookingService(queue, inventory);
+        // ---------------- GUEST SELECTION ----------------
+        System.out.println("\nGuests selecting add-on services...\n");
 
-        // Show initial state
-        inventory.showInventory();
+        manager.addService(r1.getReservationId(), breakfast);
+        manager.addService(r1.getReservationId(), spa);
 
-        // Process bookings
-        bookingService.processBookings();
+        manager.addService(r2.getReservationId(), breakfast);
+        manager.addService(r2.getReservationId(), airportPickup);
 
-        // Final state
-        inventory.showInventory();
-        bookingService.showAllocatedRooms();
+        // ---------------- DISPLAY SUMMARY ----------------
+        manager.showServices();
 
-        System.out.println("\nApplication terminated safely.");
+        System.out.println("\nCore booking and inventory remain unchanged.");
+        System.out.println("Application terminated safely.");
     }
 }
