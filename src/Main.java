@@ -1,9 +1,9 @@
 import java.util.*;
 
 /**
- * UC7: Hotel Booking System
- * Demonstrates add-on services attached to reservations
- * using Map + List (one-to-many relationship).
+ * UC8: Hotel Booking System
+ * Demonstrates booking history tracking and reporting
+ * without modifying core booking logic.
  */
 public class HotelBookingApp {
 
@@ -29,71 +29,70 @@ public class HotelBookingApp {
         }
     }
 
-    // ---------------- ADD-ON SERVICE ----------------
-    static class AddOnService {
-        private final String name;
-        private final double cost;
+    // ---------------- BOOKING HISTORY ----------------
+    static class BookingHistory {
 
-        public AddOnService(String name, double cost) {
-            this.name = name;
-            this.cost = cost;
+        // Ordered storage of confirmed bookings
+        private final List<Reservation> history = new ArrayList<>();
+
+        // Add confirmed booking
+        public void addBooking(Reservation reservation) {
+            history.add(reservation);
+            System.out.println("Added to history: " + reservation);
         }
 
-        public double getCost() {
-            return cost;
+        // Retrieve full history (read-only view)
+        public List<Reservation> getAllBookings() {
+            return Collections.unmodifiableList(history);
         }
 
-        @Override
-        public String toString() {
-            return name + " (₹" + cost + ")";
+        public boolean isEmpty() {
+            return history.isEmpty();
         }
     }
 
-    // ---------------- ADD-ON SERVICE MANAGER ----------------
-    static class AddOnServiceManager {
+    // ---------------- REPORT SERVICE ----------------
+    static class BookingReportService {
 
-        // One reservation → multiple services
-        private final Map<String, List<AddOnService>> serviceMap = new HashMap<>();
+        private final BookingHistory history;
 
-        // Attach service to reservation
-        public void addService(String reservationId, AddOnService service) {
-
-            serviceMap.putIfAbsent(reservationId, new ArrayList<>());
-            serviceMap.get(reservationId).add(service);
-
-            System.out.println("Added service: " + service + " → Reservation " + reservationId);
+        public BookingReportService(BookingHistory history) {
+            this.history = history;
         }
 
-        // Calculate total cost for a reservation
-        public double calculateTotalCost(String reservationId) {
+        // Simple report: total bookings + breakdown
+        public void generateReport() {
 
-            List<AddOnService> services = serviceMap.get(reservationId);
+            System.out.println("\n--- Booking Report ---");
 
-            if (services == null) return 0.0;
-
-            double total = 0.0;
-
-            for (AddOnService s : services) {
-                total += s.getCost();
+            if (history.isEmpty()) {
+                System.out.println("No bookings available.");
+                return;
             }
 
-            return total;
-        }
+            List<Reservation> bookings = history.getAllBookings();
 
-        // Display services
-        public void showServices() {
+            System.out.println("Total Confirmed Bookings: " + bookings.size());
 
-            System.out.println("\n--- Add-On Services Summary ---");
+            System.out.println("\nDetailed Records:");
 
-            for (Map.Entry<String, List<AddOnService>> entry : serviceMap.entrySet()) {
+            for (Reservation r : bookings) {
+                System.out.println(" - " + r);
+            }
 
-                System.out.println("Reservation ID: " + entry.getKey());
+            // Optional grouping summary
+            Map<String, Integer> roomTypeCount = new HashMap<>();
 
-                for (AddOnService s : entry.getValue()) {
-                    System.out.println("   - " + s);
-                }
+            for (Reservation r : bookings) {
+                roomTypeCount.put(
+                        r.roomType,
+                        roomTypeCount.getOrDefault(r.roomType, 0) + 1
+                );
+            }
 
-                System.out.println("   Total Cost: ₹" + calculateTotalCost(entry.getKey()));
+            System.out.println("\nRoom Type Summary:");
+            for (Map.Entry<String, Integer> entry : roomTypeCount.entrySet()) {
+                System.out.println(entry.getKey() + " → " + entry.getValue());
             }
         }
     }
@@ -103,31 +102,30 @@ public class HotelBookingApp {
 
         System.out.println("=== Hotel Booking System v1.0 ===");
 
-        // ---------------- RESERVATIONS ----------------
+        // ---------------- HISTORY STORAGE ----------------
+        BookingHistory history = new BookingHistory();
+
+        // ---------------- SIMULATED CONFIRMED BOOKINGS ----------------
+        System.out.println("\nConfirming bookings...\n");
+
         Reservation r1 = new Reservation("R101", "Alice", "Single Room");
         Reservation r2 = new Reservation("R102", "Bob", "Suite Room");
+        Reservation r3 = new Reservation("R103", "Charlie", "Single Room");
+        Reservation r4 = new Reservation("R104", "David", "Double Room");
 
-        // ---------------- ADD-ON MANAGER ----------------
-        AddOnServiceManager manager = new AddOnServiceManager();
+        // Add to history (simulating UC6 confirmed bookings)
+        history.addBooking(r1);
+        history.addBooking(r2);
+        history.addBooking(r3);
+        history.addBooking(r4);
 
-        // ---------------- AVAILABLE SERVICES ----------------
-        AddOnService breakfast = new AddOnService("Breakfast", 300);
-        AddOnService spa = new AddOnService("Spa", 1200);
-        AddOnService airportPickup = new AddOnService("Airport Pickup", 800);
+        // ---------------- REPORT GENERATION ----------------
+        BookingReportService reportService = new BookingReportService(history);
 
-        // ---------------- GUEST SELECTION ----------------
-        System.out.println("\nGuests selecting add-on services...\n");
+        // Admin requests report
+        reportService.generateReport();
 
-        manager.addService(r1.getReservationId(), breakfast);
-        manager.addService(r1.getReservationId(), spa);
-
-        manager.addService(r2.getReservationId(), breakfast);
-        manager.addService(r2.getReservationId(), airportPickup);
-
-        // ---------------- DISPLAY SUMMARY ----------------
-        manager.showServices();
-
-        System.out.println("\nCore booking and inventory remain unchanged.");
+        System.out.println("\nHistory remains unchanged (read-only reporting).");
         System.out.println("Application terminated safely.");
     }
 }
