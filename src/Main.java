@@ -1,11 +1,18 @@
 import java.util.*;
 
 /**
- * UC8: Hotel Booking System
- * Demonstrates booking history tracking and reporting
- * without modifying core booking logic.
+ * UC9: Hotel Booking System
+ * Demonstrates input validation, fail-fast design,
+ * and custom exception handling before booking execution.
  */
 public class HotelBookingApp {
+
+    // ---------------- CUSTOM EXCEPTION ----------------
+    static class InvalidBookingException extends Exception {
+        public InvalidBookingException(String message) {
+            super(message);
+        }
+    }
 
     // ---------------- RESERVATION ----------------
     static class Reservation {
@@ -19,8 +26,8 @@ public class HotelBookingApp {
             this.roomType = roomType;
         }
 
-        public String getReservationId() {
-            return reservationId;
+        public String getRoomType() {
+            return roomType;
         }
 
         @Override
@@ -29,70 +36,96 @@ public class HotelBookingApp {
         }
     }
 
-    // ---------------- BOOKING HISTORY ----------------
-    static class BookingHistory {
+    // ---------------- INVENTORY ----------------
+    static class InventoryService {
 
-        // Ordered storage of confirmed bookings
-        private final List<Reservation> history = new ArrayList<>();
+        private final Map<String, Integer> availability = new HashMap<>();
 
-        // Add confirmed booking
-        public void addBooking(Reservation reservation) {
-            history.add(reservation);
-            System.out.println("Added to history: " + reservation);
+        public InventoryService() {
+            availability.put("Single Room", 1);
+            availability.put("Double Room", 1);
+            availability.put("Suite Room", 0); // intentionally unavailable
         }
 
-        // Retrieve full history (read-only view)
-        public List<Reservation> getAllBookings() {
-            return Collections.unmodifiableList(history);
+        public boolean isValidRoomType(String roomType) {
+            return availability.containsKey(roomType);
         }
 
-        public boolean isEmpty() {
-            return history.isEmpty();
+        public boolean isAvailable(String roomType) {
+            return availability.getOrDefault(roomType, 0) > 0;
+        }
+
+        public void decrement(String roomType) {
+            availability.put(roomType, availability.get(roomType) - 1);
+        }
+
+        public void showInventory() {
+            System.out.println("\n--- Inventory State ---");
+            for (Map.Entry<String, Integer> e : availability.entrySet()) {
+                System.out.println(e.getKey() + " → " + e.getValue());
+            }
         }
     }
 
-    // ---------------- REPORT SERVICE ----------------
-    static class BookingReportService {
+    // ---------------- VALIDATOR ----------------
+    static class BookingValidator {
 
-        private final BookingHistory history;
+        private final InventoryService inventory;
 
-        public BookingReportService(BookingHistory history) {
-            this.history = history;
+        public BookingValidator(InventoryService inventory) {
+            this.inventory = inventory;
         }
 
-        // Simple report: total bookings + breakdown
-        public void generateReport() {
+        public void validate(Reservation r) throws InvalidBookingException {
 
-            System.out.println("\n--- Booking Report ---");
+            String roomType = r.getRoomType();
 
-            if (history.isEmpty()) {
-                System.out.println("No bookings available.");
-                return;
+            // ---------------- VALID ROOM TYPE CHECK ----------------
+            if (!inventory.isValidRoomType(roomType)) {
+                throw new InvalidBookingException("Invalid room type: " + roomType);
             }
 
-            List<Reservation> bookings = history.getAllBookings();
-
-            System.out.println("Total Confirmed Bookings: " + bookings.size());
-
-            System.out.println("\nDetailed Records:");
-
-            for (Reservation r : bookings) {
-                System.out.println(" - " + r);
+            // ---------------- AVAILABILITY CHECK ----------------
+            if (!inventory.isAvailable(roomType)) {
+                throw new InvalidBookingException("No availability for: " + roomType);
             }
 
-            // Optional grouping summary
-            Map<String, Integer> roomTypeCount = new HashMap<>();
-
-            for (Reservation r : bookings) {
-                roomTypeCount.put(
-                        r.roomType,
-                        roomTypeCount.getOrDefault(r.roomType, 0) + 1
-                );
+            // ---------------- ADDITIONAL RULE EXAMPLE ----------------
+            if (roomType.equals("Suite Room")) {
+                throw new InvalidBookingException("Suite Room bookings are temporarily closed.");
             }
+        }
+    }
 
-            System.out.println("\nRoom Type Summary:");
-            for (Map.Entry<String, Integer> entry : roomTypeCount.entrySet()) {
-                System.out.println(entry.getKey() + " → " + entry.getValue());
+    // ---------------- BOOKING SERVICE ----------------
+    static class BookingService {
+
+        private final InventoryService inventory;
+        private final BookingValidator validator;
+
+        public BookingService(InventoryService inventory, BookingValidator validator) {
+            this.inventory = inventory;
+            this.validator = validator;
+        }
+
+        public void processBooking(Reservation r) {
+
+            System.out.println("\nProcessing: " + r);
+
+            try {
+
+                // ---------------- FAIL-FAST VALIDATION ----------------
+                validator.validate(r);
+
+                // ---------------- SAFE STATE UPDATE ----------------
+                inventory.decrement(r.getRoomType());
+
+                System.out.println("✔ Booking Confirmed: " + r);
+
+            } catch (InvalidBookingException e) {
+
+                // ---------------- GRACEFUL FAILURE ----------------
+                System.out.println("❌ Booking Failed: " + e.getMessage());
             }
         }
     }
@@ -102,30 +135,26 @@ public class HotelBookingApp {
 
         System.out.println("=== Hotel Booking System v1.0 ===");
 
-        // ---------------- HISTORY STORAGE ----------------
-        BookingHistory history = new BookingHistory();
+        InventoryService inventory = new InventoryService();
+        BookingValidator validator = new BookingValidator(inventory);
+        BookingService bookingService = new BookingService(inventory, validator);
 
-        // ---------------- SIMULATED CONFIRMED BOOKINGS ----------------
-        System.out.println("\nConfirming bookings...\n");
+        // ---------------- TEST BOOKINGS ----------------
+        List<Reservation> requests = Arrays.asList(
+                new Reservation("R101", "Alice", "Single Room"),
+                new Reservation("R102", "Bob", "Suite Room"),     // blocked rule
+                new Reservation("R103", "Charlie", "Double Room"), // valid
+                new Reservation("R104", "David", "Penthouse")      // invalid type
+        );
 
-        Reservation r1 = new Reservation("R101", "Alice", "Single Room");
-        Reservation r2 = new Reservation("R102", "Bob", "Suite Room");
-        Reservation r3 = new Reservation("R103", "Charlie", "Single Room");
-        Reservation r4 = new Reservation("R104", "David", "Double Room");
+        // ---------------- PROCESS ----------------
+        for (Reservation r : requests) {
+            bookingService.processBooking(r);
+        }
 
-        // Add to history (simulating UC6 confirmed bookings)
-        history.addBooking(r1);
-        history.addBooking(r2);
-        history.addBooking(r3);
-        history.addBooking(r4);
+        inventory.showInventory();
 
-        // ---------------- REPORT GENERATION ----------------
-        BookingReportService reportService = new BookingReportService(history);
-
-        // Admin requests report
-        reportService.generateReport();
-
-        System.out.println("\nHistory remains unchanged (read-only reporting).");
+        System.out.println("\nSystem remains stable after validation failures.");
         System.out.println("Application terminated safely.");
     }
 }
