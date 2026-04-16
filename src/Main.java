@@ -1,12 +1,12 @@
 import java.util.*;
 
 /**
- * UC3: Hotel Booking System
- * Demonstrates centralized inventory management using HashMap.
+ * UC4: Hotel Booking System
+ * Demonstrates read-only search operations with separation of concerns.
  */
 public class HotelBookingApp {
 
-    // ---------------- ROOM DOMAIN MODEL ----------------
+    // ---------------- DOMAIN MODEL ----------------
     static abstract class Room {
         protected String roomType;
         protected int beds;
@@ -45,33 +45,62 @@ public class HotelBookingApp {
         }
     }
 
-    // ---------------- ROOM INVENTORY (UC3 CORE) ----------------
+    // ---------------- INVENTORY (STATE HOLDER) ----------------
     static class RoomInventory {
 
         private final Map<String, Integer> availability = new HashMap<>();
 
-        // Initialize inventory
         public RoomInventory() {
             availability.put("Single Room", 5);
-            availability.put("Double Room", 3);
+            availability.put("Double Room", 0); // intentionally unavailable
             availability.put("Suite Room", 2);
         }
 
-        // Get availability
         public int getAvailability(String roomType) {
             return availability.getOrDefault(roomType, 0);
         }
 
-        // Update availability (controlled access)
-        public void updateAvailability(String roomType, int count) {
-            availability.put(roomType, count);
+        public Set<String> getAllRoomTypes() {
+            return availability.keySet();
+        }
+    }
+
+    // ---------------- SEARCH SERVICE (READ-ONLY) ----------------
+    static class SearchService {
+
+        private final RoomInventory inventory;
+        private final Map<String, Room> roomCatalog;
+
+        public SearchService(RoomInventory inventory, Map<String, Room> roomCatalog) {
+            this.inventory = inventory;
+            this.roomCatalog = roomCatalog;
         }
 
-        // Display full inventory
-        public void displayInventory() {
-            System.out.println("\n--- Room Inventory ---");
-            for (Map.Entry<String, Integer> entry : availability.entrySet()) {
-                System.out.println(entry.getKey() + " → Available: " + entry.getValue());
+        // READ-ONLY SEARCH OPERATION
+        public void searchAvailableRooms() {
+
+            System.out.println("\n--- Available Room Search Results ---");
+
+            boolean found = false;
+
+            for (String roomType : inventory.getAllRoomTypes()) {
+
+                int availability = inventory.getAvailability(roomType);
+
+                // ---------------- DEFENSIVE FILTERING ----------------
+                if (availability > 0 && roomCatalog.containsKey(roomType)) {
+
+                    Room room = roomCatalog.get(roomType);
+
+                    room.displayDetails();
+                    System.out.println("Available: " + availability + "\n");
+
+                    found = true;
+                }
+            }
+
+            if (!found) {
+                System.out.println("No rooms available.");
             }
         }
     }
@@ -81,30 +110,23 @@ public class HotelBookingApp {
 
         System.out.println("=== Hotel Booking System v1.0 ===");
 
-        // ---------------- ROOM OBJECTS ----------------
-        Room single = new SingleRoom();
-        Room doubleRoom = new DoubleRoom();
-        Room suite = new SuiteRoom();
+        // ---------------- ROOM CATALOG ----------------
+        Map<String, Room> roomCatalog = new HashMap<>();
+        roomCatalog.put("Single Room", new SingleRoom());
+        roomCatalog.put("Double Room", new DoubleRoom());
+        roomCatalog.put("Suite Room", new SuiteRoom());
 
-        // Display room details
-        System.out.println("\n--- Room Details ---");
-        single.displayDetails();
-        doubleRoom.displayDetails();
-        suite.displayDetails();
-
-        // ---------------- UC3: CENTRALIZED INVENTORY ----------------
+        // ---------------- INVENTORY ----------------
         RoomInventory inventory = new RoomInventory();
 
-        // Display initial inventory
-        inventory.displayInventory();
+        // ---------------- SEARCH SERVICE ----------------
+        SearchService searchService = new SearchService(inventory, roomCatalog);
 
-        // ---------------- SIMULATE UPDATE ----------------
-        System.out.println("\nUpdating inventory after booking...");
-        inventory.updateAvailability("Single Room", 4);
+        // ---------------- GUEST SEARCH REQUEST ----------------
+        System.out.println("\nGuest initiates room search...");
+        searchService.searchAvailableRooms();
 
-        // Display updated inventory
-        inventory.displayInventory();
-
-        System.out.println("\nApplication terminated.");
+        System.out.println("\nSystem state remains unchanged.");
+        System.out.println("Application terminated.");
     }
 }
